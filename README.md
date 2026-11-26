@@ -10,9 +10,9 @@ An assessor's evidence has three failure modes. Evidence rot: the screenshot, ex
 
 Here a missing fact stays visibly missing, a judgment is never filled, and a claim whose evidence changed is listed as INVALIDATED instead of silently staying true.
 
-## What this proves, and what it does not
+## What this proves
 
-Proves, each by a named case that `--selftest` runs:
+Each item below is checked by a named selftest case or a test in `tests/`:
 
 - Missing, empty, header-only or malformed evidence leaves the placeholder in place and lowers the AUTO count. Nothing is blank-filled, and malformed evidence exits 1.
 - A `{{J.NAME}}` judgment field is never filled, even when evidence with a matching name exists.
@@ -20,8 +20,10 @@ Proves, each by a named case that `--selftest` runs:
 - A claim cannot be rendered without an evidence id, and its confidence cannot exceed its weakest link.
 - Flipping one byte in an evidence artifact breaks the hash chain and lists every claim that cites it as INVALIDATED, with `verify` exiting 1.
 - Each of the 5 policy rules can fail: `teeth` replays every rule against its fixture and requires RED, and `claimdiode.py --selftest` kills 12 of 12 mutants.
+- Bad input ends in a clean exit, not a traceback. A `--date` that is not a real ASCII `YYYY-MM-DD` date, an `--evidence` path that is not a directory, and an `--out` path that cannot be written all exit 2 and write nothing outside `--out`. An evidence TSV with a NUL byte, invalid UTF-8, or a blank or repeated id is flagged malformed (exit 1). `tests/test_hostile.py` covers these.
+- The numbers in this README match the tools. `tests/test_readme.py` fails when a count here differs from the printed output.
 
-Does not prove (Limits):
+## What this does not show
 
 - Compliance, certification or readiness for any framework or law. The output is a draft for a human assessor, not legal advice and not an attestation.
 - That any real system is controlled. The demo system, its evidence and its model are synthetic: a deterministic mock model with an injectable flaw. The five probe families with three or four prompts each demonstrate the mechanism and are not an evaluation of any model.
@@ -30,6 +32,8 @@ Does not prove (Limits):
 - Access control. `rbac.py` is a deny-by-default policy check with separation of duties, but it authenticates nobody and the pipeline does not call it yet. Its audit log is a plain file, not tamper-evident.
 - Retention and personal-data scanning of evidence directories. Both are listed as gaps in `docs/BLUEPRINT.md`.
 - Sending anything. Escalation writes Jira-shaped JSON offline and sends nothing.
+- Mutation coverage of the Python source. The 12 mutants are planted defects in the demo evidence and rules, not edits to `grc_autofill.py` or `trace.py`.
+- Behavior on real evidence. Only the synthetic demo inputs and the planted fixtures were run.
 
 ## The one command
 
@@ -124,7 +128,7 @@ The workflow rules in the CI controls section below carry their own mapping to N
 4. Run `python3 trace.py check`. Confirm `trace: 38/38 rows verify`, then open `TRACE-MATRIX.tsv` and spot-check that a GROUNDED row names an enforcing case you can find in the selftest output.
 5. Run `python3 rbac.py --selftest`. Confirm `rbac selftest 20/20`.
 6. Run `python3 trace.py escalate --findings examples/findings.json --out <scratch dir>`. Confirm `escalate: 3 issues from 7 findings` and read one JSON file. Nothing is sent anywhere.
-7. Run `pytest -q`. Real result in this working tree: `38 passed`, of which 10 are the CI-controls tests described below.
+7. Run `pytest -q`. Real result in this working tree: `60 passed`, of which 10 are the CI-controls tests described below. `python3 evaluate.py` runs the same tests with the standard library only.
 
 ## Design decisions
 
@@ -223,7 +227,7 @@ rbac.py, rbac-policy.json
                      deny-by-default role check with separation of duties
 docs/BLUEPRINT.md    engineering manual, with gaps listed
 .github/workflows/ci.yml    CI gate
-tests/               pytest wrapper around the selftests and the demo
+tests/               pytest wrapper around the selftests and the demo, hostile-input tests, README count check
 LICENSE              MIT
 ```
 
