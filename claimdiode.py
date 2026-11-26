@@ -43,7 +43,7 @@ def json_load(p):
     try:
         with open(p) as f:
             return json.load(f)
-    except (OSError, ValueError):
+    except (OSError, ValueError, RecursionError):
         return None
 
 
@@ -196,7 +196,10 @@ def eval_value(rule, doc):
         return "NOT_TESTED"
     if isinstance(v, bool) or not isinstance(v, (int, float)):
         return "NOT_TESTED"
-    return "PASS" if OPS[rule["op"]](v, rule["threshold"]) else "FAIL"
+    t = rule["threshold"]
+    if isinstance(t, bool) or not isinstance(t, (int, float)):
+        return "NOT_TESTED"
+    return "PASS" if OPS[rule["op"]](v, t) else "FAIL"
 
 
 def ev_doc(c, eid):
@@ -498,8 +501,8 @@ def verify(c, now):
 
 
 # ---- OSCAL: structure only, authoritative validation is the official oscal-cli
-UUID_RE = re.compile(r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[45][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$")
-TS_RE = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:\d{2})$")
+UUID_RE = re.compile(r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[45][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}\Z")
+TS_RE = re.compile(r"^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]+)?(Z|[+-][0-9]{2}:[0-9]{2})\Z")
 TS_KEYS = ("last-modified", "start", "end", "collected")
 
 

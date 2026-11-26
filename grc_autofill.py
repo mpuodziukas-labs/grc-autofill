@@ -30,6 +30,9 @@ SCHEMA = {
     "crosswalk": ["control_id", "csf2", "iso42001_clause", "eu_ai_act_article", "owasp_llm", "ai_rmf_function",
                   "ai_rmf_subcategory", "control_name", "basis"],
 }
+# the column that names each row; a blank or repeated id marks the file malformed
+KEYS = {"controls": "id", "risks": "risk_id", "guards": "control_id", "exceptions": "id",
+        "crosswalk": "control_id", "hipaa": "id", "sr117": "id"}
 
 
 def evidence_paths(evdir):
@@ -48,17 +51,30 @@ def templates(tdir):
     return sorted(os.path.basename(p)[:-3] for p in glob.glob(os.path.join(tdir, "*.md")))
 
 
-def _read_tsv(path, need):
-    """Return (rows, malformed). Unreadable or absent file -> (None, False)."""
+def _read_tsv(path, need, key=None):
+    """Return (rows, malformed). Absent or unreadable file -> (None, False).
+    A file that is there but is not clean text, or repeats or blanks a key id -> (None, True)."""
     try:
         with open(path, newline="") as f:
-            reader = csv.DictReader(f, delimiter="\t")
-            rows = list(reader)
-            cols = reader.fieldnames or []
-    except (OSError, UnicodeDecodeError, csv.Error):
+            text = f.read()
+    except UnicodeDecodeError:
+        return None, True
+    except (OSError, ValueError):  # ValueError: NUL byte in the path
         return None, False
+    if "\x00" in text:  # csv rejects NUL on 3.9 and accepts it on 3.11: refuse on both
+        return None, True
+    try:
+        reader = csv.DictReader(io.StringIO(text, newline=""), delimiter="\t")
+        rows = list(reader)
+        cols = reader.fieldnames or []
+    except csv.Error:
+        return None, True
     if any(c not in cols for c in need) or any(None in r or None in r.values() for r in rows):
         return None, True
+    if key:
+        ids = [(r[key] or "").strip() for r in rows]
+        if "" in ids or len(set(ids)) != len(ids):
+            return None, True
     return rows, False
 
 
@@ -102,7 +118,7 @@ class _Ctx:
 
     def tsv(self, key):
         if key not in self.cache:
-            rows, bad = _read_tsv(self.paths.get(key, ""), SCHEMA.get(key, []))
+            rows, bad = _read_tsv(self.paths.get(key, ""), SCHEMA.get(key, []), KEYS.get(key))
             if bad:
                 self.malformed.add(key)
             self.cache[key] = rows if rows else None
@@ -179,7 +195,7 @@ def _r_exc_table(c):
         return None
 
     def age(r):
-        return int(r["age_days"]) if r["age_days"].isdigit() else -1
+        return int(r["age_days"]) if re.fullmatch(r"[0-9]{1,9}", r["age_days"]) else -1
     top = sorted(rows, key=age, reverse=True)[:30]
     return _md(["Id", "Class", "Cause", "Age (days)", "Owner"],
                [[r["id"], r["class"], r["cause"], r["age_days"], r["owner"]] for r in top], 120) + \
@@ -690,6 +706,16 @@ def selftest():
     return 0 if ok == n else 1
 
 
+def _valid_date(s):
+    if not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", s):
+        return False
+    try:
+        datetime.date(int(s[:4]), int(s[5:7]), int(s[8:]))
+    except ValueError:
+        return False
+    return True
+
+
 def main(argv):
     ap = argparse.ArgumentParser(prog="grc_autofill.py")
     ap.add_argument("report", nargs="?")
@@ -710,11 +736,21 @@ def main(argv):
     if not a.evidence or not todo or (a.report and a.report not in avail) or (a.all and a.report):
         print("usage: grc_autofill.py --evidence DIR (<%s> | --all) [--out DIR] [--date D] | --selftest" % "|".join(avail), file=sys.stderr)
         return 2
+    if not _valid_date(a.date):
+        print("grc-autofill: --date must be a real date like 2026-11-02", file=sys.stderr)
+        return 2
+    if not os.path.isdir(a.evidence):
+        print("grc-autofill: --evidence is not a directory", file=sys.stderr)
+        return 2
     ta = tf = tj = 0
     bad = set()
     paths = evidence_paths(a.evidence)
     for r in todo:
-        path, st = fill_report(r, paths, a.date, tdir, a.out)
+        try:
+            path, st = fill_report(r, paths, a.date, tdir, a.out)
+        except (OSError, ValueError) as e:  # ValueError: NUL byte in the path
+            print("grc-autofill: cannot write to --out: %s" % type(e).__name__, file=sys.stderr)
+            return 2
         print("grc-autofill: %s unknown=%d missing=%d flagged=%d -> %s" % (r, st["unknown"], st["missing"], st["flagged"], path))
         print(summary_line(r, st))
         ta += st["auto_total"]
