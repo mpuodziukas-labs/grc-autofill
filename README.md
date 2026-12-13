@@ -2,9 +2,9 @@
 
 Proves: the mechanical part of a GRC report is filled from evidence files, the judgment part is left visibly empty, each claim in a generated report is bound to a hashed evidence artifact, and one changed byte lists every claim that cites it as INVALIDATED. Verify in 60s: `python3 claimdiode.py demo`.
 
-Requirements: Python 3, pytest.
+Requirements: Python 3 (3.11 measured here, 3.12 in CI). Optional: pytest, hash-pinned in `requirements-dev.txt` (`python3 evaluate.py` runs the same tests without it), and `conftest` for the CI-controls tests, which skip loudly when it is absent.
 
-Two standard-library Python tools (3.9+, no network, no API keys, no model calls) live in this folder: `grc_autofill.py` fills report templates from evidence, and `claimdiode.py` binds each generated claim to the evidence behind it.
+Two standard-library Python tools (no network, no API keys, no model calls) live in this folder: `grc_autofill.py` fills report templates from evidence, and `claimdiode.py` binds each generated claim to the evidence behind it.
 
 ## The problem
 
@@ -14,7 +14,7 @@ Here a missing fact stays visibly missing, a judgment is never filled, and a cla
 
 ## What this proves
 
-Each item below is checked by a named selftest case or a test in `tests/`:
+Each item below is checked by a named selftest case or a test in `tests/`. The CI-controls rules R1 to R4 are the exception: they run through `conftest`, and their tests skip when it is not installed (see CI workflow controls):
 
 - Missing, empty, header-only or malformed evidence leaves the placeholder in place and lowers the AUTO count. Nothing is blank-filled, and malformed evidence exits 1.
 - A `{{J.NAME}}` judgment field is never filled, even when evidence with a matching name exists.
@@ -138,7 +138,7 @@ The workflow rules in the CI controls section below carry their own mapping to N
 4. Run `python3 trace.py check`. Confirm `trace: 38/38 rows verify`, then open `TRACE-MATRIX.tsv` and spot-check that a GROUNDED row names an enforcing case you can find in the selftest output.
 5. Run `python3 rbac.py --selftest`. Confirm `rbac selftest 20/20`.
 6. Run `python3 trace.py escalate --findings examples/findings.json --out <scratch dir>`. Confirm `escalate: 3 issues from 7 findings` and read one JSON file. Nothing is sent anywhere.
-7. Run `pytest -q`. Real result in this working tree: `60 passed`, of which 10 are the CI-controls tests described below. `python3 evaluate.py` runs the same tests with the standard library only.
+7. Run `python3 -m pytest -q`. Real result in this working tree, with `conftest` installed: `60 passed`, of which 10 are the CI-controls tests described below. Without `conftest` the Rego-backed ones skip instead of pass. `python3 evaluate.py` runs the same tests with the standard library only.
 
 ## Design decisions
 
@@ -300,5 +300,7 @@ pytest -q tests/test_ci_controls.py                        # 10 passed
 ```
 
 The RED output names one rule per file, for example `R3 pull_request_target checks out the PR head in job check`. `pytest` asserts each RED fixture fails only its own rule and each GREEN twin passes. It skips those tests, loudly, when `conftest` is not installed.
+
+The CI-controls tests are the only part of this repo that needs a tool outside the Python standard library and pytest; the other checks do not.
 
 Limits: only workflow-level permissions are checked (R1), job-level write scopes are not. R2 treats `actions/` and `github/` owners as first party. The rule set is four patterns, not a workflow security audit. `.github/workflows/ci.yml` does not yet install `conftest`, so these checks run locally until a pinned install step is added.
