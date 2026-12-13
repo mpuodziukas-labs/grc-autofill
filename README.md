@@ -2,6 +2,8 @@
 
 Proves: the mechanical part of a GRC report is filled from evidence files, the judgment part is left visibly empty, each claim in a generated report is bound to a hashed evidence artifact, and one changed byte lists every claim that cites it as INVALIDATED. Verify in 60s: `python3 claimdiode.py demo`.
 
+Requirements: Python 3, pytest.
+
 Two standard-library Python tools (3.9+, no network, no API keys, no model calls) live in this folder: `grc_autofill.py` fills report templates from evidence, and `claimdiode.py` binds each generated claim to the evidence behind it.
 
 ## The problem
@@ -93,6 +95,14 @@ grc-autofill: AUTO 76/78 fields filled, JUDGMENT 56 left
 ```
 
 Real last line of `--selftest`: `grc-autofill selftest 28/28`. The `76/78` is deliberate: the demo evidence omits `AUDIT.md`, so two fields stay unfilled (one each in the `eu-ai-annex-iv` and `sap-sar` reports) instead of showing a suspicious perfect score. The generated reports for the demo system are checked in under `examples/out/`, so you can read the result without running anything.
+
+The test runner summary line, regenerated from the code:
+
+<!-- results:start -->
+```text
+evaluate: 60/60 tests pass
+```
+<!-- results:end -->
 
 ## Mapping
 

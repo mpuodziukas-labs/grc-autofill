@@ -16,7 +16,9 @@ jobs:
       - name: pytest
         run: |
           python3 -m pip install pytest
-          python3 -m pytest -q
+          make test
+          make check
+          make mutants
       - name: grc-autofill selftest
         run: python3 grc_autofill.py --selftest
       - name: claimdiode selftest
