@@ -15,7 +15,7 @@ jobs:
           python-version: "3.12"
       - name: pytest
         run: |
-          python3 -m pip install pytest
+          python3 -m pip install --require-hashes -r requirements-dev.txt
           make test
           make check
           make mutants
