@@ -1,5 +1,8 @@
 # Changelog
 
+## Unreleased
+- docs: plain wording in README (2026-12-14)
+
 ## 2026-12-13
 - docs: README requirements reconciled (stdlib tools, optional pytest and conftest), skipped CI-controls tests disclosed
 - build: Makefile install hint points at the hash-locked requirements file

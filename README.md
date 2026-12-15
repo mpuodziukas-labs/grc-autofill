@@ -1,6 +1,6 @@
 # grc-autofill and claim-diode: reports filled from evidence, every claim bound to a hash
 
-Proves: the mechanical part of a GRC report is filled from evidence files, the judgment part is left visibly empty, each claim in a generated report is bound to a hashed evidence artifact, and one changed byte lists every claim that cites it as INVALIDATED. Verify in 60s: `python3 claimdiode.py demo`.
+Shows: the mechanical part of a GRC report is filled from evidence files, the judgment part is left visibly empty, each claim in a generated report is bound to a hashed evidence artifact, and one changed byte lists every claim that cites it as INVALIDATED. Run it in 60s: `python3 claimdiode.py demo`.
 
 Requirements: Python 3 (3.11 measured here, 3.12 in CI). Optional: pytest, hash-pinned in `requirements-dev.txt` (`python3 evaluate.py` runs the same tests without it), and `conftest` for the CI-controls tests, which skip loudly when it is absent.
 
@@ -12,7 +12,7 @@ An assessor's evidence has three failure modes. Evidence rot: the screenshot, ex
 
 Here a missing fact stays visibly missing, a judgment is never filled, and a claim whose evidence changed is listed as INVALIDATED instead of silently staying true.
 
-## What this proves
+## What this shows
 
 Each item below is checked by a named selftest case or a test in `tests/`. The CI-controls rules R1 to R4 are the exception: they run through `conftest`, and their tests skip when it is not installed (see CI workflow controls):
 
