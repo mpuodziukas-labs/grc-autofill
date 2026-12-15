@@ -12,6 +12,12 @@ An assessor's evidence has three failure modes. Evidence rot: the screenshot, ex
 
 Here a missing fact stays visibly missing, a judgment is never filled, and a claim whose evidence changed is listed as INVALIDATED instead of silently staying true.
 
+## Quickstart
+
+```sh
+make test
+```
+
 ## What this shows
 
 Each item below is checked by a named selftest case or a test in `tests/`. The CI-controls rules R1 to R4 are the exception: they run through `conftest`, and their tests skip when it is not installed (see CI workflow controls):
