@@ -1,16 +1,38 @@
 # grc-autofill and claim-diode: reports filled from evidence, every claim bound to a hash
 
-Shows: the mechanical part of a GRC report is filled from evidence files, the judgment part is left visibly empty, each claim in a generated report is bound to a hashed evidence artifact, and one changed byte lists every claim that cites it as INVALIDATED. Run it in 60s: `python3 claimdiode.py demo`.
+Shows: the mechanical part of a GRC report is filled from evidence files, and the judgment part is left visibly empty. Each claim in a generated report is bound to a hashed evidence artifact. One changed byte lists every claim that cites it as INVALIDATED. Run it in 60s: `python3 claimdiode.py demo`.
+
+<!-- if-then:begin sha=f713ccfd -->
+Marks a report claim INVALIDATED when one byte of the evidence behind it changes.
+
+| if | then | expect |
+|---|---|---|
+| you want to see one planted flipped byte invalidate 7 of 12 claims, then regeneration clear them | run `python3 claimdiode.py demo` | exit 0, last lines below |
+
+```text
+digests: 7/7 artifacts match claims
+regen: 5/5 stages ok
+demo: after tamper: 7 of 12 claims INVALIDATED, verify exit 1
+demo: after regen: 0 of 12 claims INVALIDATED, verify exit 0
+demo: 2/2 expectations met
+```
+
+| caught | limit |
+|---|---|
+| 7 of 12 claims INVALIDATED after tamper; chain 6/7 links verify; digests 6/7 artifacts match claims; verify exit 1 after tamper, exit 0 after regen | The hash chain is tamper-evident inside one directory. Someone who rewrites chain, claims lock and evidence together gets a consistent set. Evidence truth is not checked. |
+
+Exit 0 means these checks passed on this repo's own cases. It does not grade any other result.
+<!-- if-then:end -->
 
 Requirements: Python 3 (3.11 measured here, 3.12 in CI). Optional: pytest, hash-pinned in `requirements-dev.txt` (`python3 evaluate.py` runs the same tests without it), and `conftest` for the CI-controls tests, which skip loudly when it is absent.
 
-Two standard-library Python tools (no network, no API keys, no model calls) live in this folder: `grc_autofill.py` fills report templates from evidence, and `claimdiode.py` binds each generated claim to the evidence behind it.
+Two standard-library Python tools (no network, no API keys, no model calls) live in this folder. `grc_autofill.py` fills report templates from evidence. `claimdiode.py` binds each generated claim to the evidence behind it.
 
 ## The problem
 
-An assessor's evidence has three failure modes. Evidence rot: the screenshot, export or spreadsheet that supported a statement in a System Security Plan was captured once, is not tied to the sentence it supports, and nobody can say whether it still describes the system. Manual screenshots: the same control table, risk table and policy list are retyped into every document, retyping drifts, and a screenshot cannot be recomputed or diffed. Control drift: the evidence changes after the report is signed, and the report keeps asserting the old state because nothing links the claim to the artifact. A tool that fills the blanks with plausible text makes this worse, because a made-up sentence looks identical to a real one.
+An assessor's evidence has three failure modes. Evidence rot: the screenshot, export or spreadsheet that supported a statement in a System Security Plan was captured once. It is not tied to the sentence it supports, and nobody can say whether it still describes the system. Manual screenshots: the same control table, risk table and policy list are retyped into every document. Retyping drifts, and a screenshot cannot be recomputed or diffed. Control drift: the evidence changes after the report is signed. The report keeps asserting the old state because nothing links the claim to the artifact. A tool that fills the blanks with plausible text makes this worse, because a made-up sentence looks identical to a real one.
 
-Here a missing fact stays visibly missing, a judgment is never filled, and a claim whose evidence changed is listed as INVALIDATED instead of silently staying true.
+Here a missing fact stays visibly missing and a judgment is never filled. A claim whose evidence changed is listed as INVALIDATED instead of silently staying true.
 
 ## Quickstart
 
@@ -20,7 +42,7 @@ make test
 
 ## What this shows
 
-Each item below is checked by a named selftest case or a test in `tests/`. The CI-controls rules R1 to R4 are the exception: they run through `conftest`, and their tests skip when it is not installed (see CI workflow controls):
+Each item below is checked by a named selftest case or a test in `tests/`. The CI-controls rules R1 to R4 are the exception. They run through `conftest`, and their tests skip when it is not installed (see CI workflow controls):
 
 - Missing, empty, header-only or malformed evidence leaves the placeholder in place and lowers the AUTO count. Nothing is blank-filled, and malformed evidence exits 1.
 - A `{{J.NAME}}` judgment field is never filled, even when evidence with a matching name exists.
@@ -28,7 +50,7 @@ Each item below is checked by a named selftest case or a test in `tests/`. The C
 - A claim cannot be rendered without an evidence id, and its confidence cannot exceed its weakest link.
 - Flipping one byte in an evidence artifact breaks the hash chain and lists every claim that cites it as INVALIDATED, with `verify` exiting 1.
 - Each of the 5 policy rules can fail: `teeth` replays every rule against its fixture and requires RED, and `claimdiode.py --selftest` kills 12 of 12 mutants.
-- Bad input ends in a clean exit, not a traceback. A `--date` that is not a real ASCII `YYYY-MM-DD` date, an `--evidence` path that is not a directory, and an `--out` path that cannot be written all exit 2 and write nothing outside `--out`. An evidence TSV with a NUL byte, invalid UTF-8, or a blank or repeated id is flagged malformed (exit 1). `tests/test_hostile.py` covers these.
+- Bad input ends in a clean exit, not a traceback. Three cases exit 2 and write nothing outside `--out`. They are a `--date` that is not a real ASCII `YYYY-MM-DD` date, and an `--evidence` path that is not a directory. The third is an `--out` path that cannot be written. An evidence TSV with a NUL byte, invalid UTF-8, or a blank or repeated id is flagged malformed (exit 1). `tests/test_hostile.py` covers these.
 - The numbers in this README match the tools. `tests/test_readme.py` fails when a count here differs from the printed output.
 
 ## What this does not show
@@ -100,7 +122,7 @@ grc-autofill: ssp AUTO 11/11 fields filled, JUDGMENT 8 left
 grc-autofill: AUTO 76/78 fields filled, JUDGMENT 56 left
 ```
 
-Real last line of `--selftest`: `grc-autofill selftest 28/28`. The `76/78` is deliberate: the demo evidence omits `AUDIT.md`, so two fields stay unfilled (one each in the `eu-ai-annex-iv` and `sap-sar` reports) instead of showing a suspicious perfect score. The generated reports for the demo system are checked in under `examples/out/`, so you can read the result without running anything.
+Real last line of `--selftest`: `grc-autofill selftest 28/28`. The `76/78` is deliberate. The demo evidence omits `AUDIT.md`, so two fields stay unfilled (one each in the `eu-ai-annex-iv` and `sap-sar` reports) instead of showing a suspicious perfect score. The generated reports for the demo system are checked in under `examples/out/`, so you can read the result without running anything.
 
 The test runner summary line, regenerated from the code:
 
@@ -112,7 +134,7 @@ evaluate: 60/60 tests pass
 
 ## Mapping
 
-A mapping, not an attestation or audit opinion. Labels follow `TRACE-MATRIX.tsv`: GROUNDED means the requirement text was read from a fetched public page and a named selftest case enforces the mechanism; INFERRED means a short paraphrase that must be verified against the standard. Even a GROUNDED row maps by analogy: the hash-chained evidence log is an evidence log, not the event logging of a deployed high-risk system that Article 12 describes. The EU AI Act text came from a non-primary mirror because the EUR-Lex fetch returned no text, so verify against the Official Journal. ISO/IEC 42001 rows use clause ids only, since the standard is paywalled and was not read.
+A mapping, not an attestation or audit opinion. Labels follow `TRACE-MATRIX.tsv`. GROUNDED means the requirement text was read from a fetched public page and a named selftest case enforces the mechanism. INFERRED means a short paraphrase that must be verified against the standard. Even a GROUNDED row maps by analogy. The hash-chained evidence log is an evidence log, not the event logging of a deployed high-risk system that Article 12 describes. The EU AI Act text came from a non-primary mirror because the EUR-Lex fetch returned no text, so verify against the Official Journal. ISO/IEC 42001 rows use clause ids only, since the standard is paywalled and was not read.
 
 The matrix has 38 rows over 22 functions, 12 GROUNDED and 26 INFERRED, and `python3 trace.py check` fails if a named function, id or test disappears. It also carries SOC 2 TSC 2017 ids (for example CC4.1, CC8.1, PI1.1 to PI1.4), omitted from the table below to keep it readable. Rows marked docs only are not in the matrix, are enforced by no check, and are there to orient the reader.
 
@@ -134,7 +156,7 @@ The matrix has 38 rows over 22 functions, 12 GROUNDED and 26 INFERRED, and `pyth
 | Deterministic regeneration, template set matches standards | `regen`, `templates`: "regenerate twice is byte-identical" | Art. 17 | none | none | none | INFERRED |
 | Deny-by-default roles, separation of duties on approval | `rbac.py`: "rbac selftest 20/20" | none | none | none | AC-3, AC-5, AC-6 | INFERRED, docs only; PARTIAL because nothing authenticates and the pipeline does not call it |
 
-The workflow rules in the CI controls section below carry their own mapping to NIST SSDF and SLSA ids in `evidence/ci-controls.json`, each labeled GROUNDED or INFERRED with a source URL.
+The workflow rules in the CI controls section below carry their own mapping to NIST SSDF and SLSA ids in `evidence/ci-controls.json`. Each mapping is labeled GROUNDED or INFERRED with a source URL.
 
 ## How an auditor reproduces this in 2 minutes
 
@@ -186,7 +208,7 @@ The final stdout line is always `grc-autofill: AUTO a/b fields filled, JUDGMENT 
 - A claim's confidence cannot exceed its weakest link. An INFERRED crosswalk edge, INFERRED provenance or stale evidence caps it at LOW.
 - When an evidence artifact changes, every claim that cites it is listed as INVALIDATED, with its report and section, and `verify` exits 1.
 
-Commands: `collect` (evidence JSON plus a `manifest.jsonl` hash chain, link = sha256(prev + canonical json)), `check` (5 policy-as-code rules in `rules/`), `report`, `oscal`, `verify`, `teeth` (each rule must go RED on its fixture in `mutants/`), `regen`, `demo`. Each prints its oracle line last, for example `chain: N/N links verify`, `digests: N/N artifacts match claims`, `claims: N/N have evidence id`, `confidence: N/N claims <= weakest link`, `teeth: N/N controls RED on mutant`, `oscal: N/N documents pass structural check`. Checked-in output lives in `examples/claimdiode-out/` (rebuilt using `--now 2026-11-02T00:00:00Z`). The OSCAL structure follows the 1.1.x model shape.
+Commands: `collect` (evidence JSON plus a `manifest.jsonl` hash chain, link = sha256(prev + canonical json)), `check` (5 policy-as-code rules in `rules/`), `report`, `oscal`, `verify`. Then `teeth` (each rule must go RED on its fixture in `mutants/`), `regen`, `demo`. Each prints its oracle line last, for example `chain: N/N links verify`, `digests: N/N artifacts match claims`, `claims: N/N have evidence id`, `confidence: N/N claims <= weakest link`, `teeth: N/N controls RED on mutant`, `oscal: N/N documents pass structural check`. Checked-in output lives in `examples/claimdiode-out/` (rebuilt using `--now 2026-11-02T00:00:00Z`). The OSCAL structure follows the 1.1.x model shape.
 
 Prior art, credited plainly: hashed evidence, OSCAL output and CI gates already exist in [Mihirajmera/llm-redteam-evidence](https://github.com/Mihirajmera/llm-redteam-evidence) and [VibeTensor/attestix](https://github.com/VibeTensor/attestix). The new part here is claim-level binding, confidence propagation through the crosswalk, and automatic invalidation. Not found in a GitHub search on 2026-11-02; that is a search result, not a claim of being first.
 
@@ -194,7 +216,7 @@ CI: `.github/workflows/ci.yml` runs `pytest`, the selftests, the demo, regenerat
 
 ## grc-autofill
 
-Reports are not listed anywhere in the code. The tool lists the files in `templates/` and each one is a report. There are 11 templates: SSP, SAP/SAR, POA&M, AI RMF profile, CSF 2.0 profile, EU AI Act Annex IV, SOC 2 style controls report, model card, ML pipeline audit, and two sector packs (HIPAA Security Rule crosswalk, SR 11-7 model risk). `--all` fills the nine non-sector reports. Sector packs are filled on request by name and read rows from `sectors/`, each with a source URL, a quoted fragment and a `fetched` flag.
+Reports are not listed anywhere in the code. The tool lists the files in `templates/` and each one is a report. There are 11 templates. These are SSP, SAP/SAR, POA&M, AI RMF profile and CSF 2.0 profile. They also include EU AI Act Annex IV, SOC 2 style controls report, model card and ML pipeline audit. Two more are sector packs (HIPAA Security Rule crosswalk, SR 11-7 model risk). `--all` fills the nine non-sector reports. Sector packs are filled on request by name and read rows from `sectors/`, each with a source URL, a quoted fragment and a `fetched` flag.
 
 ### Evidence files
 
@@ -249,7 +271,7 @@ LICENSE              MIT
 
 ## Teeth, not theater
 
-`python3 grc_autofill.py --selftest` runs 28 checks and exits non-zero if any fails. 7 of the 28 are planted defects that the tool must catch: evidence deleted, a short TSV row, a required column removed, an unknown placeholder, a judgment field whose name matches real evidence, and an unknown control id in a sector pack, among others. It also asserts the template set is non-empty, so "zero templates, zero problems" cannot pass.
+`python3 grc_autofill.py --selftest` runs 28 checks and exits non-zero if any fails. 7 of the 28 are planted defects that the tool must catch. They include evidence deleted, a short TSV row, a required column removed and an unknown placeholder. They also include a judgment field whose name matches real evidence and an unknown control id in a sector pack, among others. It also asserts the template set is non-empty, so "zero templates, zero problems" cannot pass.
 
 ```
 PASS PLANTED missing evidence file: placeholder kept and counted
@@ -260,7 +282,7 @@ grc-autofill selftest 28/28
 
 ## Trace matrix, blueprint and escalation
 
-`TRACE-MATRIX.tsv` maps functions in `grc_autofill.py` and `claimdiode.py` to control ids (SOC 2 TSC 2017, EU AI Act articles, ISO/IEC 42001 clauses, NIST AI RMF subcategories), 38 rows in all, each row naming the selftest case that enforces it. A row is GROUNDED only where the requirement text was quoted from a fetched public page (EU AI Act Art. 9 to 15, from a non-primary mirror). Every other row is an INFERRED paraphrase, flagged as such.
+`TRACE-MATRIX.tsv` maps functions in `grc_autofill.py` and `claimdiode.py` to control ids. The ids come from SOC 2 TSC 2017, EU AI Act articles, ISO/IEC 42001 clauses and NIST AI RMF subcategories. There are 38 rows in all, and each row names the selftest case that enforces it. A row is GROUNDED only where the requirement text was quoted from a fetched public page (EU AI Act Art. 9 to 15, from a non-primary mirror). Every other row is an INFERRED paraphrase, flagged as such.
 
 ```
 python3 trace.py check        # last line: trace: 38/38 rows verify
@@ -277,18 +299,18 @@ python3 trace.py escalate --findings examples/findings.json --out examples/escal
 - EU AI Act Annex IV text in `STANDARDS.tsv` came from a non-primary mirror. Verify against the primary text before use. Risk classification of a system is a decision for the owner and counsel.
 - ISO/IEC 42001 and ISO/IEC 27001 rows are clause ids and structure only. The standards' text is not public and was not fetched; the tool uses clause and Annex A identifiers, nothing more.
 - AICPA SOC 2 rows are Trust Services Criteria ids and short criterion names only. The criteria text is AICPA copyrighted and is not reproduced or fetched.
-- EU AI Act Annex IV primary source: Regulation (EU) 2024/1689 on EUR-Lex (`https://eur-lex.europa.eu/eli/reg/2024/1689/oj`). The EUR-Lex fetch on 2026-11-02 returned no text, so the Annex IV rows stay on the mirror and carry a `FETCH-FAILED` marker in `STANDARDS.tsv`; `tests/test_standards.py` fails if a mirror row loses that marker.
+- EU AI Act Annex IV primary source: Regulation (EU) 2024/1689 on EUR-Lex (`https://eur-lex.europa.eu/eli/reg/2024/1689/oj`). The EUR-Lex fetch on 2026-11-02 returned no text, so the Annex IV rows stay on the mirror and carry a `FETCH-FAILED` marker in `STANDARDS.tsv`. `tests/test_standards.py` fails if a mirror row loses that marker.
 - OWASP LLM mappings in `CROSSWALK.tsv` are INFERRED from title matches, not from any authoritative mapping. The `basis` column says so on every such row. Verify before relying on them.
 - Several CSF 2.0, AI RMF and Annex IV rows are structure only, as flagged in the `fetched` and `required_fields` columns of `STANDARDS.tsv`.
 - The demo content is synthetic. It demonstrates the mechanism and says nothing about any real system.
 
 ## Honesty statement
 
-Every number in this README is the printed output of a command in this folder, and `pytest` re-runs the selftests and the demo. The counts that sit outside printed lines (7 of 28 planted cases, 12 GROUNDED and 26 INFERRED matrix rows, 11 templates) come from counting the selftest output, the matrix and `templates/`. The demo system, its evidence and its model are synthetic. The novelty claim for claim-diode is a search result from one date, not a claim of being first.
+Every number in this README is the printed output of a command in this folder, and `pytest` re-runs the selftests and the demo. The counts that sit outside printed lines come from counting the selftest output, the matrix and `templates/`. They are 7 of 28 planted cases, 12 GROUNDED and 26 INFERRED matrix rows, and 11 templates. The demo system, its evidence and its model are synthetic. The novelty claim for claim-diode is a search result from one date, not a claim of being first.
 
 ## CI workflow controls
 
-zizmor and actionlint already lint GitHub workflows, and this does not replace them. The addition is control evidence: four rules in Rego (`policy/ci/workflow.rego`) whose findings map to NIST SSDF and SLSA ids in `evidence/ci-controls.json`, with a GROUNDED or INFERRED label on every mapping and a primary-source URL, so an assessor can re-run the check.
+zizmor and actionlint already lint GitHub workflows, and this does not replace them. The addition is control evidence: four rules in Rego (`policy/ci/workflow.rego`) whose findings map to NIST SSDF and SLSA ids in `evidence/ci-controls.json`. Every mapping has a GROUNDED or INFERRED label and a primary-source URL, so an assessor can re-run the check.
 
 | Rule | Catches |
 |---|---|
@@ -307,6 +329,6 @@ pytest -q tests/test_ci_controls.py                        # 10 passed
 
 The RED output names one rule per file, for example `R3 pull_request_target checks out the PR head in job check`. `pytest` asserts each RED fixture fails only its own rule and each GREEN twin passes. It skips those tests, loudly, when `conftest` is not installed.
 
-The CI-controls tests are the only part of this repo that needs a tool outside the Python standard library and pytest; the other checks do not.
+The CI-controls tests are the only part of this repo that needs a tool outside the Python standard library and pytest. The other checks do not.
 
 Limits: only workflow-level permissions are checked (R1), job-level write scopes are not. R2 treats `actions/` and `github/` owners as first party. The rule set is four patterns, not a workflow security audit. `.github/workflows/ci.yml` does not yet install `conftest`, so these checks run locally until a pinned install step is added.
